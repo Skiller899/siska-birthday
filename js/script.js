@@ -163,6 +163,7 @@
     current++;
     wrongCount = 0;
     updateGift(true);
+    if (current >= quiz.length) fanfare(); // krabica sa otvára – hneď spusti pesničku
     const r = $("gift").getBoundingClientRect();
     confetti.burst((r.left + r.width / 2) / innerWidth, (r.top + r.height * 0.35) / innerHeight, 40);
 
@@ -512,7 +513,7 @@
         const u = song.play();
         if (u) u.then(() => { song.pause(); song.currentTime = 0; song.muted = false; }).catch(() => { song.muted = false; });
       }
-      if (current >= quiz.length) { show("screen-quiz"); showEnvelope(); return; }
+      if (current >= quiz.length) { show("screen-quiz"); showEnvelope(); fanfare(); return; }
       show("screen-quiz");
       renderQuestion(false);
     });

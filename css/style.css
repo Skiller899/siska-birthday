@@ -49,6 +49,11 @@ body {
 /* ===== Typografia ===== */
 .title { font-size: clamp(1.9rem, 7vw, 2.5rem); font-weight: 800; line-height: 1.1; margin: 4px 0 0; letter-spacing: -.02em; }
 .lead { font-size: 1.08rem; line-height: 1.55; color: var(--muted); margin: 0; max-width: 34ch; }
+.ps {
+  margin: -6px 0 0; padding: 8px 14px; max-width: 34ch;
+  font-size: .98rem; line-height: 1.45; color: #FFE6A8;
+  background: rgba(255,201,77,.1); border: 1px dashed rgba(255,201,77,.5); border-radius: 12px;
+}
 .mega {
   font-size: clamp(2.6rem, 12vw, 4rem);
   font-weight: 800; line-height: .98; letter-spacing: -.03em; margin: 0;
@@ -429,6 +434,11 @@ body.no-scroll { overflow: hidden; }
 .letter__body { font-family: "Caveat", cursive; font-weight: 500; font-size: 1.36rem; line-height: 1.25; }
 .letter__body p { margin: 0 0 .9em; }
 .letter__line { display: block; padding-left: .8em; text-indent: -.8em; }
+.letter__sign {
+  margin: .2em 0 1em; text-align: right;
+  font-family: "Caveat", cursive; font-weight: 700; font-size: 1.9rem; line-height: 1;
+  color: #C23A79; transform: rotate(-4deg); transform-origin: right center;
+}
 .letter__btn { display: block; margin: 10px auto 0; }
 
 @media (min-width: 600px) {
