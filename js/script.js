@@ -6,7 +6,7 @@
 
   /* ---------- NASTAVENIA ---------- */
   const CONFIG = {
-    hintAfter: 5,                // po koľkých zlých pokusoch sa ukáže nápoveda
+    hintAfter: 2,                // po koľkých zlých pokusoch sa ukáže nápoveda
     musicVolume: 0.35,
     saveProgress: true,          // pamätá si, kde Siska skončila (reset: pridaj ?reset na koniec odkazu)
     // Krúžok na fotke BRAINIT boxu. Pozícia v % od ľavého a horného okraja fotky.
@@ -15,11 +15,14 @@
 
   const FILES = {
     questions: "data/questions.txt",
+    options: "data/options.txt",
     answers: "data/answers.txt",
     hints: "data/hints.txt",
     wrong: "data/wrong.txt"
   };
-  const STORAGE_KEY = "siska-quiz-progress";
+  const STORAGE_KEY = "siska-quiz-progress-abcd";
+  const LETTERS = ["A", "B", "C", "D"];
+  const GIFT_STAGES = 5;         // mašľa, pásky, obal vrchnáka, obal krabice, otvorenie
 
   /* ---------- POMOCNÍCI ---------- */
   const $ = (id) => document.getElementById(id);
@@ -27,12 +30,6 @@
   // Riadky súboru: prázdne riadky a riadky začínajúce # sa ignorujú
   const parseLines = (text) =>
     text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
-
-  // Porovnanie bez ohľadu na veľké písmená, diakritiku, medzery a interpunkciu
-  const normalize = (s) =>
-    s.toLowerCase()
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]/g, "");
 
   const store = {
     load() {
@@ -47,7 +44,7 @@
   };
 
   /* ---------- STAV ---------- */
-  let quiz = [];       // [{ q, answers: [...], hint }]
+  let quiz = [];       // [{ q, options: [A, B, C, D], correct: 0–3, hint }]
   let wrongLines = [];
   let current = 0;
   let wrongCount = 0;
@@ -62,13 +59,14 @@
   }
 
   /* ---------- DARČEK ---------- */
-  // Darček má 10 vrstiev (mašľa, stuhy, papier, veko). Každá správna odpoveď jednu odstráni.
+  // Darček sa rozbaľuje po krokoch, každá správna odpoveď = jeden krok:
+  // 1 celá mašľa → 2 pásky → 3 obal vrchnáka → 4 obal krabice → 5 vrchnák odletí a darček sa otvorí
   function updateGift(animate) {
     const g = $("gift");
-    const stage = quiz.length ? Math.round(current * 10 / quiz.length) : 0;
+    const stage = quiz.length ? Math.round(current * GIFT_STAGES / quiz.length) : 0;
     if (!animate) g.classList.add("no-anim");
     g.querySelectorAll("[data-step]").forEach((p) => p.classList.toggle("is-gone", Number(p.dataset.step) <= stage));
-    g.classList.toggle("is-open", stage >= 10);
+    g.classList.toggle("is-open", stage >= GIFT_STAGES);
     if (!animate) { void g.offsetWidth; requestAnimationFrame(() => g.classList.remove("no-anim")); }
   }
 
@@ -86,8 +84,23 @@
     $("qText").textContent = item.q;
     $("feedback").textContent = "";
     $("feedback").className = "feedback";
-    $("answerForm").className = "answer";
-    $("answerInput").value = "";
+    const box = $("choices");
+    box.innerHTML = "";
+    item.options.forEach((text, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "choice";
+      b.dataset.index = i;
+      const letter = document.createElement("span");
+      letter.className = "choice__letter";
+      letter.textContent = LETTERS[i];
+      const label = document.createElement("span");
+      label.className = "choice__text";
+      label.textContent = text;
+      b.append(letter, label);
+      b.addEventListener("click", () => choose(i));
+      box.appendChild(b);
+    });
     $("hintText").textContent = item.hint;
     $("hint").hidden = wrongCount < CONFIG.hintAfter;
     renderAttempts();
@@ -120,39 +133,32 @@
     return wrongLines[i];
   }
 
-  function onSubmit(e) {
-    e.preventDefault();
-    if (busy) return;
-    const input = $("answerInput");
-    const value = normalize(input.value);
-    if (!value) { input.focus(); return; }
-
-    const form = $("answerForm");
+  function choose(index) {
+    if (busy || current >= quiz.length) return;
+    const btn = $("choices").children[index];
+    if (!btn || btn.disabled) return;
     const fb = $("feedback");
-    const ok = quiz[current].answers.some((a) => normalize(a) === value);
 
-    if (!ok) {
+    if (index !== quiz[current].correct) {
       wrongCount++;
-      form.classList.remove("is-wrong");
-      void form.offsetWidth;
-      form.classList.add("is-wrong");
+      btn.classList.add("is-wrong");
+      btn.disabled = true;
       fb.textContent = randomWrong();
       fb.className = "feedback is-wrong";
       if (wrongCount === CONFIG.hintAfter) $("hint").hidden = false;
       renderAttempts();
       shakeGift();
       store.save({ current, wrongCount });
-      input.select();
       if (navigator.vibrate) navigator.vibrate(80);
       return;
     }
 
     // Správne
     busy = true;
-    form.className = "answer is-right";
-    fb.textContent = current === quiz.length - 1 ? "Áno! Posledný zámok povolil…" : "Správne! Ideme ďalej…";
+    btn.classList.add("is-right");
+    [...$("choices").children].forEach((b) => { b.disabled = true; });
+    fb.textContent = current === quiz.length - 1 ? "Áno! Darček sa otvára…" : "Správne! Ideme ďalej…";
     fb.className = "feedback is-right";
-    input.blur();
 
     current++;
     wrongCount = 0;
@@ -168,9 +174,17 @@
       } else {
         store.save({ current, wrongCount });
         renderQuestion(true);
-        $("answerInput").focus({ preventScroll: true });
       }
-    }, current >= quiz.length ? 2400 : 1300);
+    }, current >= quiz.length ? 3200 : 1600);
+  }
+
+  // Klávesnica: A/B/C/D alebo 1–4
+  function onKey(e) {
+    if (!$("screen-quiz").classList.contains("is-active") || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toUpperCase();
+    let i = LETTERS.indexOf(k);
+    if (i < 0 && k >= "1" && k <= "4") i = Number(k) - 1;
+    if (i >= 0) { e.preventDefault(); choose(i); }
   }
 
   /* ---------- FINÁLE ---------- */
@@ -340,14 +354,17 @@
     );
     const d = Object.fromEntries(entries);
     if (!d.questions.length) throw new Error("questions.txt je prázdny");
-    if (d.answers.length !== d.questions.length || d.hints.length !== d.questions.length) {
-      throw new Error("počet riadkov nesedí (otázky " + d.questions.length + ", odpovede " + d.answers.length + ", nápovedy " + d.hints.length + ")");
+    const n = d.questions.length;
+    if (d.options.length !== n || d.answers.length !== n || d.hints.length !== n) {
+      throw new Error("počet riadkov nesedí (otázky " + n + ", možnosti " + d.options.length + ", odpovede " + d.answers.length + ", nápovedy " + d.hints.length + ")");
     }
-    quiz = d.questions.map((q, i) => ({
-      q,
-      answers: d.answers[i].split("|").map((a) => a.trim()).filter(Boolean),
-      hint: d.hints[i]
-    }));
+    quiz = d.questions.map((q, i) => {
+      const options = d.options[i].split("|").map((o) => o.trim());
+      if (options.length !== 4 || options.some((o) => !o)) throw new Error("otázka " + (i + 1) + " nemá presne 4 možnosti A–D");
+      const correct = LETTERS.indexOf(d.answers[i].trim().toUpperCase());
+      if (correct < 0) throw new Error("odpoveď k otázke " + (i + 1) + " musí byť A, B, C alebo D");
+      return { q, options, correct, hint: d.hints[i] };
+    });
     wrongLines = d.wrong;
   }
 
@@ -358,7 +375,7 @@
     music.init();
     setupBoxPhoto();
 
-    $("answerForm").addEventListener("submit", onSubmit);
+    document.addEventListener("keydown", onKey);
     $("toFinal2").addEventListener("click", () => { show("screen-final2"); confetti.burst(.5, .3, 50); });
     $("toFinal3").addEventListener("click", () => {
       show("screen-final3");
@@ -401,7 +418,6 @@
       if (current >= quiz.length) { startFinale(); return; }
       show("screen-quiz");
       renderQuestion(false);
-      setTimeout(() => $("answerInput").focus({ preventScroll: true }), 400);
     });
   }
 

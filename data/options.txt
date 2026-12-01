@@ -1,0 +1,7 @@
+# Jeden riadok = štyri možnosti k otázke na rovnakom poradí, v poradí A | B | C | D
+# Oddeľ ich znakom |
+[Možnosť A] | [Možnosť B] | [Možnosť C – správna] | [Možnosť D]
+[Možnosť A – správna] | [Možnosť B] | [Možnosť C] | [Možnosť D]
+[Možnosť A] | [Možnosť B] | [Možnosť C – správna] | [Možnosť D]
+[Možnosť A] | [Možnosť B – správna] | [Možnosť C] | [Možnosť D]
+Paťo | Umelá inteligencia | Kávovar v kuchynke | Siska

@@ -121,17 +121,33 @@ body {
 .card__step { margin: 0 0 6px; color: var(--pink); font-weight: 600; font-size: .95rem; }
 .card__question { margin: 0 0 18px; font-size: 1.35rem; line-height: 1.3; font-weight: 600; }
 
-.answer { display: flex; flex-direction: column; gap: 10px; }
-.answer__input {
-  width: 100%; font: inherit; font-size: 1.1rem; color: var(--text);
+/* Odpovede A–D */
+.choices { display: grid; gap: 10px; }
+.choice {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  font: inherit; font-size: 1.05rem; line-height: 1.3; text-align: left; color: var(--text);
   background: rgba(0,0,0,.25); border: 2px solid rgba(255,255,255,.14);
-  border-radius: 14px; padding: 14px 16px; outline: none;
-  transition: border-color .2s, box-shadow .2s;
+  border-radius: 14px; padding: 10px 14px 10px 10px; cursor: pointer;
+  transition: border-color .2s, background .2s, box-shadow .2s, opacity .3s, transform .12s;
+  -webkit-tap-highlight-color: transparent;
 }
-.answer__input::placeholder { color: #8F89B8; }
-.answer__input:focus { border-color: var(--pink); box-shadow: 0 0 0 4px rgba(255,95,162,.2); }
-.answer.is-wrong .answer__input { border-color: #FF6B6B; animation: shake .45s; }
-.answer.is-right .answer__input { border-color: var(--mint); box-shadow: 0 0 0 4px rgba(62,224,176,.25); }
+.choice:hover:not(:disabled) { border-color: rgba(255,95,162,.65); background: rgba(255,95,162,.08); }
+.choice:active:not(:disabled) { transform: scale(.98); }
+.choice:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.choice:disabled { cursor: default; }
+.choice__letter {
+  flex: none; width: 36px; height: 36px; border-radius: 10px;
+  display: grid; place-items: center; font-weight: 800; font-size: 1.05rem;
+  background: rgba(255,95,162,.18); color: var(--pink);
+  transition: background .2s, color .2s;
+}
+.choice__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.choice.is-wrong { border-color: #FF6B6B; opacity: .5; animation: shake .45s; }
+.choice.is-wrong .choice__letter { background: rgba(255,107,107,.25); color: #FF9A9A; }
+.choice.is-wrong .choice__text { text-decoration: line-through; text-decoration-color: rgba(255,107,107,.7); }
+.choice.is-right { border-color: var(--mint); background: rgba(62,224,176,.12); box-shadow: 0 0 0 4px rgba(62,224,176,.25); opacity: 1; }
+.choice.is-right .choice__letter { background: var(--mint); color: #0E3B2E; }
+.choices:has(.is-right) .choice:not(.is-right) { opacity: .35; }
 @keyframes shake { 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
 
 .feedback { min-height: 1.5em; margin: 14px 0 0; font-size: 1.02rem; line-height: 1.4; }
@@ -168,7 +184,6 @@ body {
   0%, 100% { box-shadow: 0 6px 0 #C23A79, 0 12px 24px rgba(255,95,162,.35); }
   50% { box-shadow: 0 6px 0 #C23A79, 0 0 34px rgba(255,201,77,.8); }
 }
-.answer__btn { width: 100%; }
 
 /* ===== Finále ===== */
 .screen--final { padding-top: 6vh; gap: 22px; }
@@ -218,8 +233,6 @@ body {
 
 @media (min-width: 600px) {
   .app { padding-top: 48px; }
-  .answer { flex-direction: row; }
-  .answer__btn { width: auto; flex: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -278,14 +291,21 @@ body {
 .gift svg { display: block; width: 100%; height: auto; overflow: visible; }
 .gift .piece {
   transform-box: fill-box; transform-origin: center;
-  transition: transform 1s cubic-bezier(.45,-0.35,.6,1), opacity .9s ease-in .15s;
+  transition: transform 1s cubic-bezier(.45,-0.35,.6,1) var(--delay, 0s), opacity .9s ease-in calc(var(--delay, 0s) + .15s);
 }
 .gift .piece.is-gone { transform: var(--off); opacity: 0; pointer-events: none; }
+.gift .gift__bow.is-gone { transition-duration: 1.1s, .9s; }
 .gift .gift__lid.is-gone { transition-duration: 1.2s, 1s; }
 .gift__glow { opacity: 0; transition: opacity 1.2s ease .4s; }
 .gift.is-open .gift__glow { opacity: 1; animation: glowPulse 2s ease-in-out 1.6s infinite; }
 @keyframes glowPulse { 50% { opacity: .65; } }
-.gift.no-anim .piece, .gift.no-anim .gift__glow { transition: none; }
+.gift__surprise {
+  transform-box: fill-box; transform-origin: center;
+  opacity: 0; transform: translateY(30px) scale(.4);
+  transition: transform .9s cubic-bezier(.2,1.6,.4,1) .7s, opacity .4s ease .7s;
+}
+.gift.is-open .gift__surprise { opacity: 1; transform: translateY(-62px) scale(1); }
+.gift.no-anim .piece, .gift.no-anim .gift__glow, .gift.no-anim .gift__surprise { transition: none; }
 .gift.is-shake svg { animation: giftShake .5s ease-in-out; transform-origin: 50% 95%; }
 @keyframes giftShake {
   20% { transform: rotate(-6deg); } 40% { transform: rotate(5deg); }
