@@ -163,7 +163,8 @@
     current++;
     wrongCount = 0;
     updateGift(true);
-    if (current >= quiz.length) fanfare(); // krabica sa otvára – hneď spusti pesničku
+    // posledná otázka: krabica sa otvára – hneď spusti pesničku; inak krátka fanfára
+    if (current >= quiz.length) fanfare(); else correctSound();
     const r = $("gift").getBoundingClientRect();
     confetti.burst((r.left + r.width / 2) / innerWidth, (r.top + r.height * 0.35) / innerHeight, 40);
 
@@ -224,8 +225,11 @@
 
   const letter = {
     timers: [],
+    reread: false,   // true = list otvorený znova z konca, tlačidlo ho len zavrie
     clear() { this.timers.forEach(clearTimeout); this.timers = []; },
-    open() {
+    open(reread = false) {
+      this.reread = reread;
+      $("letterNext").textContent = reread ? "Zavrieť list ❤️" : "Pokračovať 🎉";
       const el = $("letter");
       const paper = el.querySelector(".letter__paper");
       const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -327,6 +331,48 @@
     el.volume = 0.8;
     const p = el.play();
     if (p) p.catch(synthFanfare); else synthFanfare();
+  }
+
+  // Krátka "ta-da" fanfára pri správnej odpovedi (otázky 1 až predposledná)
+  function correctSound() {
+    const ctx = getCtx();
+    if (!ctx) return;
+    if (ctx.state === "suspended") ctx.resume();
+    // G4 C5 E5 rýchlo hore, potom akord C dur (C5 E5 G5 C6)
+    const notes = [
+      [392.00, 0, .12], [523.25, .1, .12], [659.25, .2, .12],
+      [523.25, .32, .75], [659.25, .32, .75], [783.99, .32, .75], [1046.5, .32, .8]
+    ];
+    const t0 = ctx.currentTime + 0.03;
+    const master = ctx.createGain();
+    master.gain.value = 0.16;
+    master.connect(ctx.destination);
+    notes.forEach(([f, start, dur]) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = f;
+      g.gain.setValueAtTime(0, t0 + start);
+      g.gain.linearRampToValueAtTime(.5, t0 + start + .015);
+      g.gain.exponentialRampToValueAtTime(.001, t0 + start + dur);
+      osc.connect(g).connect(master);
+      osc.start(t0 + start);
+      osc.stop(t0 + start + dur + .05);
+    });
+    // trblietky navrchu
+    [2093, 2637, 3136].forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const s = t0 + .38 + i * .07;
+      osc.type = "sine";
+      osc.frequency.value = f;
+      g.gain.setValueAtTime(0, s);
+      g.gain.linearRampToValueAtTime(.18, s + .01);
+      g.gain.exponentialRampToValueAtTime(.001, s + .35);
+      osc.connect(g).connect(master);
+      osc.start(s);
+      osc.stop(s + .4);
+    });
   }
 
   function synthFanfare() {
@@ -473,7 +519,12 @@
 
     document.addEventListener("keydown", onKey);
     $("envelopeBtn").addEventListener("click", () => letter.open());
-    $("letterNext").addEventListener("click", () => { letter.close(); startFinale(); });
+    $("letterNext").addEventListener("click", () => {
+      const reread = letter.reread;
+      letter.close();
+      if (reread) $("backToLetter").focus({ preventScroll: true }); else startFinale();
+    });
+    $("backToLetter").addEventListener("click", () => letter.open(true));
     $("toFinal2").addEventListener("click", () => { show("screen-final2"); confetti.burst(.5, .3, 50); });
     $("toFinal3").addEventListener("click", () => {
       show("screen-final3");
