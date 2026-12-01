@@ -170,16 +170,93 @@
       busy = false;
       if (current >= quiz.length) {
         store.save({ current, wrongCount: 0, done: true });
-        startFinale();
+        showEnvelope();
       } else {
         store.save({ current, wrongCount });
         renderQuestion(true);
       }
-    }, current >= quiz.length ? 3200 : 1600);
+    }, current >= quiz.length ? 1300 : 1600);
   }
+
+  /* ---------- OBÁLKA A LIST ---------- */
+  // Po otvorení krabice z nej vyjde obálka so šípkou; po kliknutí sa otvorí list s básňou.
+  function showEnvelope() {
+    const card = $("qCard");
+    card.classList.add("is-done");
+    $("qStep").textContent = "Hotovo! 🎉";
+    $("qText").textContent = "Krabica je otvorená… a niečo v nej na teba čaká. Klikni na obálku. 💌";
+    $("choices").innerHTML = "";
+    $("feedback").textContent = "";
+    $("feedback").className = "feedback";
+    $("attempts").innerHTML = "";
+    $("hint").hidden = true;
+    card.classList.remove("is-swapping");
+    void card.offsetWidth;
+    card.classList.add("is-swapping");
+    $("envelopeBtn").hidden = false;
+    $("envelopeHint").hidden = false;
+  }
+
+  function renderLetter(text) {
+    const stanzas = [];
+    let cur = [];
+    text.split(/\r?\n/).forEach((raw) => {
+      const line = raw.trim();
+      if (line.startsWith("#")) return;
+      if (!line) { if (cur.length) { stanzas.push(cur); cur = []; } return; }
+      cur.push(line);
+    });
+    if (cur.length) stanzas.push(cur);
+    const body = $("letterBody");
+    body.innerHTML = "";
+    stanzas.forEach((lines) => {
+      const p = document.createElement("p");
+      lines.forEach((line) => {
+        const span = document.createElement("span");
+        span.className = "letter__line";
+        span.textContent = line;
+        p.appendChild(span);
+      });
+      body.appendChild(p);
+    });
+  }
+
+  const letter = {
+    timers: [],
+    clear() { this.timers.forEach(clearTimeout); this.timers = []; },
+    open() {
+      const el = $("letter");
+      const paper = el.querySelector(".letter__paper");
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      this.clear();
+      el.className = "letter";
+      el.hidden = false;
+      paper.scrollTop = 0;
+      document.body.classList.add("no-scroll");
+      $("envelopeHint").hidden = true;
+      void el.offsetWidth;
+      if (reduce) {
+        el.classList.add("is-in", "is-opening", "is-reading");
+      } else {
+        el.classList.add("is-in");
+        this.timers.push(setTimeout(() => el.classList.add("is-opening"), 550));
+        this.timers.push(setTimeout(() => el.classList.add("is-reading"), 1550));
+      }
+      this.timers.push(setTimeout(() => paper.focus({ preventScroll: true }), reduce ? 50 : 1650));
+    },
+    close() {
+      this.clear();
+      const el = $("letter");
+      el.hidden = true;
+      el.className = "letter";
+      document.body.classList.remove("no-scroll");
+    },
+    isOpen() { return !$("letter").hidden; }
+  };
 
   // Klávesnica: A/B/C/D alebo 1–4
   function onKey(e) {
+    if (letter.isOpen()) { if (e.key === "Escape") letter.close(); return; }
     if (!$("screen-quiz").classList.contains("is-active") || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toUpperCase();
     let i = LETTERS.indexOf(k);
@@ -281,37 +358,48 @@
   }
 
   /* ---------- KONFETY ---------- */
+  // Plátno sa pri každom snímku meria podľa svojej skutočnej veľkosti na obrazovke,
+  // takže na mobile (skrývanie lišty prehliadača, otočenie) sa konfety nedeformujú.
   const confetti = (() => {
     const canvas = $("confetti");
     const ctx = canvas.getContext("2d");
     const colors = ["#FF5FA2", "#FFC94D", "#3EE0B0", "#B98CFF", "#6EC8FF", "#FFFFFF"];
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let parts = [], running = false, rainUntil = 0, dpr = 1;
+    let parts = [], running = false, rainUntil = 0, dpr = 1, W = 0, H = 0;
 
-    const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = innerWidth * dpr;
-      canvas.height = innerHeight * dpr;
+    function fit() {
+      const w = canvas.clientWidth || innerWidth;
+      const h = canvas.clientHeight || innerHeight;
+      const d = Math.min(window.devicePixelRatio || 1, 2);
+      if (w === W && h === H && d === dpr) return;
+      W = w; H = h; dpr = d;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    const small = () => W < 600;
+    const limit = () => (small() ? 280 : 650);
+
+    const make = (x, y, burst) => {
+      const s = small() ? .8 : 1;
+      return {
+        x, y,
+        vx: burst ? (Math.random() - .5) * 10 * s : (Math.random() - .5) * 2,
+        vy: burst ? -(Math.random() * 8 + 4) * s : Math.random() * 2 + 2,
+        w: (Math.random() * 6 + 5) * s, h: (Math.random() * 9 + 6) * s,
+        rot: Math.random() * Math.PI, vr: (Math.random() - .5) * .3,
+        color: colors[(Math.random() * colors.length) | 0],
+        shape: Math.random() < .25 ? "circle" : "rect",
+        life: 0
+      };
     };
-    addEventListener("resize", resize);
-    resize();
-
-    const make = (x, y, burst) => ({
-      x, y,
-      vx: burst ? (Math.random() - .5) * 9 : (Math.random() - .5) * 2,
-      vy: burst ? -Math.random() * 9 - 3 : Math.random() * 2 + 2,
-      w: Math.random() * 7 + 5, h: Math.random() * 10 + 6,
-      rot: Math.random() * Math.PI, vr: (Math.random() - .5) * .3,
-      color: colors[(Math.random() * colors.length) | 0],
-      shape: Math.random() < .25 ? "circle" : "rect",
-      life: 0
-    });
 
     function loop() {
+      fit();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, innerWidth, innerHeight);
-      if (Date.now() < rainUntil) {
-        for (let i = 0; i < (reduce ? 1 : 4); i++) parts.push(make(Math.random() * innerWidth, -20, false));
+      ctx.clearRect(0, 0, W, H);
+      if (Date.now() < rainUntil && parts.length < limit()) {
+        const n = reduce ? 1 : small() ? 2 : 4;
+        for (let i = 0; i < n; i++) parts.push(make(Math.random() * W, -20, false));
       }
       parts.forEach((p) => {
         p.vy += .18; p.vx *= .99; p.vy = Math.min(p.vy, 6);
@@ -323,16 +411,18 @@
         else { ctx.scale(1, Math.cos(p.life / 8)); ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); }
         ctx.restore();
       });
-      parts = parts.filter((p) => p.y < innerHeight + 40);
+      parts = parts.filter((p) => p.y < H + 40 && p.x > -60 && p.x < W + 60);
       if (parts.length || Date.now() < rainUntil) requestAnimationFrame(loop);
-      else { running = false; ctx.clearRect(0, 0, innerWidth, innerHeight); }
+      else { running = false; ctx.clearRect(0, 0, W, H); }
     }
     const start = () => { if (!running) { running = true; requestAnimationFrame(loop); } };
 
     return {
       burst(fx, fy, n = 60) {
-        const x = fx * innerWidth, y = fy * innerHeight;
-        for (let i = 0; i < (reduce ? n / 4 : n); i++) parts.push(make(x, y, true));
+        fit();
+        const x = fx * W, y = fy * H;
+        const count = Math.round(n * (reduce ? .25 : small() ? .6 : 1));
+        for (let i = 0; i < count; i++) parts.push(make(x, y, true));
         start();
       },
       rain(ms) {
@@ -366,6 +456,11 @@
       return { q, options, correct, hint: d.hints[i] };
     });
     wrongLines = d.wrong;
+
+    try {
+      const res = await fetch("data/letter.txt", { cache: "no-store" });
+      if (res.ok) renderLetter(await res.text());
+    } catch { /* list je nepovinný */ }
   }
 
   /* ---------- ŠTART ---------- */
@@ -376,6 +471,8 @@
     setupBoxPhoto();
 
     document.addEventListener("keydown", onKey);
+    $("envelopeBtn").addEventListener("click", () => letter.open());
+    $("letterNext").addEventListener("click", () => { letter.close(); startFinale(); });
     $("toFinal2").addEventListener("click", () => { show("screen-final2"); confetti.burst(.5, .3, 50); });
     $("toFinal3").addEventListener("click", () => {
       show("screen-final3");
@@ -415,7 +512,7 @@
         const u = song.play();
         if (u) u.then(() => { song.pause(); song.currentTime = 0; song.muted = false; }).catch(() => { song.muted = false; });
       }
-      if (current >= quiz.length) { startFinale(); return; }
+      if (current >= quiz.length) { show("screen-quiz"); showEnvelope(); return; }
       show("screen-quiz");
       renderQuestion(false);
     });
