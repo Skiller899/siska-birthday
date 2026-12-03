@@ -2,7 +2,7 @@
 # Možnosti A–D sú v options.txt, správne písmeno v answers.txt (na rovnakom poradí).
 # Otázky 1–4 sú zatiaľ len ZÁSTUPNÉ – vymyslíme ich spolu.
 Aký deň bol, keď sme viedli prvý väčší rozhovor? (Pomôcka: bola to chata).
-[Otázka 2 – spoločný zážitok, doplníme]
+Naučila si ma jedno zvláštne pomenovanie. Aké?
 [Otázka 3 – interný vtip, doplníme]
 Ako som malého drobca nazval?
 Kto by bol lepší HR ako Paťo? 
