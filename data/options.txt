@@ -1,7 +1,7 @@
 # Jeden riadok = štyri možnosti k otázke na rovnakom poradí, v poradí A | B | C | D
 # Oddeľ ich znakom |
 Piatok | Pondelok | Štvrtok | Sobota
-[Možnosť A – správna] | [Možnosť B] | [Možnosť C] | [Možnosť D]
+Kučeravý salón | Rýchlokvas | Imágo | Pinč
 [Možnosť A] | [Možnosť B] | [Možnosť C – správna] | [Možnosť D]
 Kebábo | Madeirák | Štupeľ | Čechúň
 Paťo | Umelá inteligencia | Kávovar v kuchynke | Siska
